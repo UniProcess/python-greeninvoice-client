@@ -19,6 +19,8 @@ API_BASE_URL = "https://api.greeninvoice.co.il/api/v1"
 
 AUTH_BASE_URL = "https://api.morning.co"
 
+SANDBOX_AUTH_BASE_URL = "https://api.sandbox.morning.dev"
+
 TOOLS_BASE_URL = "https://cache.greeninvoice.co.il"
 
 SANDBOX_BASE_URL = "https://sandbox.d.greeninvoice.co.il/api/v1"
@@ -76,7 +78,8 @@ class AsyncClientAPI:
             api_key=str(api_key),
             api_secret=str(api_secret),
             base_url=resolved_base_url,
-            auth_base_url=URL(AUTH_BASE_URL),
+            # Sandbox keys are only accepted by the sandbox token server:
+            auth_base_url=URL(SANDBOX_AUTH_BASE_URL if resolved_base_url.host == URL(SANDBOX_BASE_URL).host else AUTH_BASE_URL),
             max_rate=max_rate,
             time_period=time_period,
             retries=retries)

@@ -229,24 +229,9 @@ class AsyncSearchMixin:
         # Get the total number of resources:
         total_resources = first_page["total"]
 
-        # Calculate the total number of full pages (including the first page, and excluding the last page if it's not a full page)
-        # and the size of the last page (if it's not a full page):
-        total_full_pages, last_page_size = divmod(total_resources, MAXIMUM_PAGE_SIZE)
-
-        if last_page_size:
-            # If the last page is not a full page, add it to the total number of pages:
-            total_pages = total_full_pages + 1
-
-            # Create an iterator for the page sizes that skips the first page (because we already got it):
-            page_sizes_iterator = chain(
-                repeat(MAXIMUM_PAGE_SIZE, total_full_pages - 1),
-                [last_page_size])
-        else:
-            # If the last page is a full page, the total number of pages is the same as the number of full pages:
-            total_pages = total_full_pages
-
-            # Create an iterator for the page sizes that skips the first page (because we already got it):
-            page_sizes_iterator = repeat(MAXIMUM_PAGE_SIZE, total_pages - 1)
+        # Every page is requested with the same size: the server computes a page's offset as
+        # (page - 1) * pageSize, so a smaller last page would repeat results and skip others.
+        total_pages = -(-total_resources // MAXIMUM_PAGE_SIZE)  # Ceiling division
 
         # Create page numbers iterator that skips the first page (because we already got it):
         page_numbers_iterator = range(2, total_pages + 1)
@@ -258,7 +243,7 @@ class AsyncSearchMixin:
         tasks = list(
             map(self._create_search_task,
                 page_numbers_iterator, # page numbers
-                page_sizes_iterator,  # page sizes
+                repeat(MAXIMUM_PAGE_SIZE, n_tasks),  # page sizes
                 repeat(endpoint, n_tasks),  # endpoint
                 [search_fields.copy() for _ in range(n_tasks)],  # search_fields (copied because of shared memory between tasks)
                 repeat(raw, n_tasks),  # raw
