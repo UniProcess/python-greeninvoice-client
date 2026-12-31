@@ -11,7 +11,7 @@ requires-python = ">= 3.12"
 authors = [ { name = "UniProBI" } ]
 maintainers = [ { email = "uriah372@gmail.com" } ]
 keywords = ["morning", "greeninvoice", "green", "invoice", "python", "api", "client"]
-urls = { Repository = "https://github.com/UniProBI/python-greeninvoice-client.git", Issues = "https://github.com/UniProBI/python-greeninvoice-client/issues" }
+urls = { Repository = "https://github.com/UniProcess/python-greeninvoice-client.git", Issues = "https://github.com/UniProcess/python-greeninvoice-client/issues" }
 dependencies = [
     "aiolimiter>=1.2.1",
     "httpx>=0.28.1",
