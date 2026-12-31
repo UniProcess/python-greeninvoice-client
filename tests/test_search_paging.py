@@ -5,6 +5,7 @@ import httpx
 import pytest
 from yarl import URL
 
+from giclient import SearchResultLimitError
 from giclient.client import AsyncClientAPI
 from giclient.services.shared import search
 from giclient.services.shared.search import AsyncSearchMixin
@@ -46,3 +47,27 @@ async def test_live_sandbox_get_all_with_partial_last_page(
     print(f"total={total} page_size={size} last_page={total % size}")
     assert sorted(d["id"] for d in results) == sorted(expected)
     assert len({d["id"] for d in results}) == total
+
+
+@pytest.mark.parametrize("endpoint", ["documents", "documents/payments"])
+async def test_get_all_at_and_past_the_result_limit(endpoint: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(search, "MAXIMUM_PAGE_SIZE", 10)
+    monkeypatch.setattr(search, "MAX_SEARCH_RESULTS", 30)
+    client = AsyncSearchMixin(_FakeServer(30))
+    assert len(await client._get_all(endpoint=endpoint, search_fields={})) == 30
+    with pytest.raises(SearchResultLimitError) as error:
+        await AsyncSearchMixin(_FakeServer(31))._get_all(endpoint=endpoint, search_fields={})
+    assert (error.value.requested, error.value.limit) == (31, 30)
+
+
+async def test_single_page_past_the_result_limit_is_not_sent() -> None:
+    client = AsyncSearchMixin(_FakeServer(0))
+    await client._search(endpoint="documents", search_fields={"page": 100, "pageSize": 100})
+    with pytest.raises(SearchResultLimitError):
+        await client._search(endpoint="documents", search_fields={"page": 101, "pageSize": 100})
+
+
+async def test_other_endpoints_are_not_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(search, "MAXIMUM_PAGE_SIZE", 10)
+    monkeypatch.setattr(search, "MAX_SEARCH_RESULTS", 30)
+    assert len(await AsyncSearchMixin(_FakeServer(31))._get_all(endpoint="items", search_fields={})) == 31

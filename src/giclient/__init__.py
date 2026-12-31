@@ -9,3 +9,5 @@ from giclient.services.expenses import AsyncExpensesClient
 from giclient.services.accounting import AsyncAccountingClient
 from giclient.services.payments import AsyncPaymentsClient
 from giclient.services.partners import AsyncPartnersClient
+from giclient.exceptions import SearchResultLimitError
+from giclient.services.shared.search import MAX_SEARCH_RESULTS

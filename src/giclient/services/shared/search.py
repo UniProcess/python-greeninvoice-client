@@ -3,11 +3,14 @@ import asyncio
 from typing import Any
 from itertools import repeat, chain
 
+from giclient.exceptions import SearchResultLimitError
 from giclient.manager import AsyncClientManager
 
 
 # Constants:
 MAXIMUM_PAGE_SIZE: int = 500  # Inclusive
+MAX_SEARCH_RESULTS: int = 10_000  # Inclusive. Document searches can't reach past this result (API error 1129)
+DEFAULT_PAGE_SIZE: int = 25  # The API's page size when none is given
 
 
 class AsyncSearchMixin:
@@ -126,6 +129,12 @@ class AsyncSearchMixin:
         dict[str, Any] | list[dict[str, Any]]
             Contains the search results.
         """
+        # Fail with a clear error instead of the API's generic one:
+        if str(endpoint).startswith("documents"):
+            reach = search_fields.get("page", 1) * search_fields.get("pageSize", DEFAULT_PAGE_SIZE)
+            if reach > MAX_SEARCH_RESULTS:
+                raise SearchResultLimitError(requested=reach, limit=MAX_SEARCH_RESULTS)
+
         # Send the search query:
         response = await self.manager.client.post(
             url=str(self.manager.base_url.joinpath(endpoint, "search")),
@@ -206,6 +215,11 @@ class AsyncSearchMixin:
             - - filter_fields = {"status": [10]}
             - If you want to add the linked IDs to all the results in the response, pass a falsey value, like None, false, `{}` and so on.
 
+        Raises
+        ------
+        SearchResultLimitError
+            If a document search matches more than `MAX_SEARCH_RESULTS` results.
+
         Returns
         -------
         list[dict[str, Any]]
@@ -223,11 +237,18 @@ class AsyncSearchMixin:
             endpoint=endpoint,
             search_fields=search_fields,
             raw=True,  # Always get the raw response for the first page, as it contains the total number of resources.
-            add_linked_ids=add_linked_ids,
+            add_linked_ids=False,  # Added below, after checking the total
             filter_fields=filter_fields)
 
         # Get the total number of resources:
         total_resources = first_page["total"]
+
+        # Refuse a partial result: the pages past the limit would be rejected by the API.
+        if str(endpoint).startswith("documents") and total_resources > MAX_SEARCH_RESULTS:
+            raise SearchResultLimitError(requested=total_resources, limit=MAX_SEARCH_RESULTS)
+
+        if add_linked_ids:
+            first_page = await self._add_linked_ids_to_response_results(first_page, filter_fields)
 
         # Every page is requested with the same size: the server computes a page's offset as
         # (page - 1) * pageSize, so a smaller last page would repeat results and skip others.
